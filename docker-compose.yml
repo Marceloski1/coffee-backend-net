@@ -6,6 +6,8 @@ x-api-build: &api-build
 x-api-environment: &api-environment
   ASPNETCORE_ENVIRONMENT: Production
   ASPNETCORE_URLS: http://+:80
+  # Clear the base image's alternative 8080 binding; URLS defines the listener.
+  ASPNETCORE_HTTP_PORTS: ""
   ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-CoffeeDb};User=${MYSQL_USER:-coffeeuser};Password=${MYSQL_PASSWORD:?Define MYSQL_PASSWORD in Dokploy Environment};"
   JwtSettings__SecretKey: "${JWT_SECRET_KEY:?Define JWT_SECRET_KEY in Dokploy Environment}"
   Cache__UseRedis: "false"
@@ -57,6 +59,8 @@ services:
     environment:
       <<: *api-environment
       Swagger__Enabled: "${SWAGGER_ENABLED:-true}"
+      # Public HTTPS and HTTP->HTTPS redirects are handled by Traefik.
+      HttpsRedirection__Enabled: "false"
       # API has no public host port; forwarded headers arrive from the proxy
       # on the trusted Dokploy network.
       ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"

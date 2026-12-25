@@ -209,7 +209,12 @@ if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger
     });
 }
 
-app.UseHttpsRedirection();
+// Traefik owns the public HTTPS redirect in the Compose deployment. Internal
+// health checks intentionally use HTTP and must not need a local TLS listener.
+if (app.Configuration.GetValue("HttpsRedirection:Enabled", true))
+{
+    app.UseHttpsRedirection();
+}
 
 // CORS
 app.UseCors("AllowAll");

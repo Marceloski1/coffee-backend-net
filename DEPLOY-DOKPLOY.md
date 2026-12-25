@@ -109,6 +109,14 @@ La API confía en los encabezados reenviados por Traefik para reconocer HTTPS;
 no publiques directamente su puerto y mantén `dokploy-network` como red de
 servicios de confianza. El TLS se termina en Traefik.
 
+En Compose se desactiva solo la redirección HTTPS dentro de .NET mediante
+`HttpsRedirection__Enabled=false`; la redirección pública debe permanecer activa
+en Domains/HTTPS de Dokploy. Así `/health` responde por HTTP en la red interna
+sin buscar un certificado ni un puerto HTTPS dentro del contenedor. Fuera de
+Compose, la redirección .NET conserva su valor predeterminado activado.
+También se vacía `ASPNETCORE_HTTP_PORTS`, heredado como 8080 de la imagen base,
+porque `ASPNETCORE_URLS=http://+:80` ya determina el puerto de escucha.
+
 El proyecto configura JWT pero los controladores actuales no exigen autorización.
 Esta prueba permite modificar datos desde Internet: utiliza únicamente datos de
 prueba. Habilitar Swagger no añade autenticación. Puedes ocultarlo posteriormente
