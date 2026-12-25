@@ -1,0 +1,14 @@
+.git
+.agents
+.claude
+.qwen
+.vscode
+**/bin
+**/obj
+**/logs
+**/TestResults
+.env
+.env.*
+!.env.example
+**/*.user
+**/*.suo

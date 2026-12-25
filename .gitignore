@@ -409,8 +409,7 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# Docker
-.dockerignore
+# Keep .dockerignore tracked: it excludes secrets and build artifacts from images.
 
 # macOS
 .DS_Store

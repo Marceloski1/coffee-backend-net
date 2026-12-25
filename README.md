@@ -1,5 +1,9 @@
 # Coffee API 🚀
 
+Para desplegar esta copia con MySQL y Swagger en Dokploy, sigue
+[DEPLOY-DOKPLOY.md](DEPLOY-DOKPLOY.md). Requiere las variables privadas de
+`.env.example` y una base nueva para inicializar las migraciones.
+
 A modern, production-ready RESTful API for coffee management built with .NET 8 following Clean Architecture principles and industry best practices.
 
 ## 🏗️ <!--  -->Architecture

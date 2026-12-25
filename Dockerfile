@@ -29,7 +29,10 @@ WORKDIR /app
 COPY --from=publish /app/publish .
 
 # Create logs directory
-RUN mkdir -p /app/logs
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /app/logs
 
 # Set environment variables
 ENV ASPNETCORE_URLS=http://+:80

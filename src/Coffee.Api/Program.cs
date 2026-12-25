@@ -13,7 +13,8 @@ using Microsoft.OpenApi.Models;
 using Serilog;
 using System.Text.Json.Serialization;
 
-var builder = WebApplication.CreateBuilder(args);
+var migrateOnly = args.Contains("--migrate", StringComparer.Ordinal);
+var builder = WebApplication.CreateBuilder(args.Where(arg => arg != "--migrate").ToArray());
 
 // Configurar Serilog
 Log.Logger = new LoggerConfiguration()
@@ -181,17 +182,30 @@ else
 
 var app = builder.Build();
 
+// One-shot Compose job: apply the schema before the API starts serving requests.
+if (migrateOnly)
+{
+    await using (var scope = app.Services.CreateAsyncScope())
+    {
+        var database = scope.ServiceProvider.GetRequiredService<CoffeeDbContext>();
+        await database.Database.MigrateAsync();
+    }
+
+    await app.DisposeAsync();
+    return;
+}
+
 // Middleware de manejo de excepciones
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "Coffee API v1");
-        options.RoutePrefix = string.Empty;
+        options.RoutePrefix = app.Environment.IsDevelopment() ? string.Empty : "swagger";
     });
 }
 

@@ -1,0 +1,95 @@
+# Use Docker Compose in Dokploy, not Docker Stack.
+x-api-build: &api-build
+  context: .
+  dockerfile: Dockerfile
+
+x-api-environment: &api-environment
+  ASPNETCORE_ENVIRONMENT: Production
+  ASPNETCORE_URLS: http://+:80
+  ConnectionStrings__DefaultConnection: "Server=mysql;Port=3306;Database=${MYSQL_DATABASE:-CoffeeDb};User=${MYSQL_USER:-coffeeuser};Password=${MYSQL_PASSWORD:?Define MYSQL_PASSWORD in Dokploy Environment};"
+  JwtSettings__SecretKey: "${JWT_SECRET_KEY:?Define JWT_SECRET_KEY in Dokploy Environment}"
+  Cache__UseRedis: "false"
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-CoffeeDb}
+      MYSQL_USER: ${MYSQL_USER:-coffeeuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Define MYSQL_PASSWORD in Dokploy Environment}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Define MYSQL_ROOT_PASSWORD in Dokploy Environment}
+    volumes:
+      - mysql_data:/var/lib/mysql
+    networks:
+      - backend
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - 'MYSQL_PWD="$${MYSQL_PASSWORD}" mysql --protocol=TCP --host=127.0.0.1 --user="$${MYSQL_USER}" --database="$${MYSQL_DATABASE}" --execute="SELECT 1" >/dev/null 2>&1'
+      interval: 10s
+      timeout: 5s
+      start_period: 60s
+      retries: 12
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+  migrate:
+    build: *api-build
+    restart: "no"
+    command: ["--migrate"]
+    environment: *api-environment
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - backend
+    healthcheck:
+      disable: true
+
+  coffee-api:
+    build: *api-build
+    restart: unless-stopped
+    init: true
+    environment:
+      <<: *api-environment
+      Swagger__Enabled: "${SWAGGER_ENABLED:-true}"
+      # API has no public host port; forwarded headers arrive from the proxy
+      # on the trusted Dokploy network.
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: "true"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "80"
+    volumes:
+      - api_logs:/app/logs
+    networks:
+      - backend
+      - dokploy-network
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://localhost:80/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 5
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
+
+volumes:
+  mysql_data:
+  api_logs:
+
+networks:
+  backend:
+    internal: true
+  dokploy-network:
+    external: true
