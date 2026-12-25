@@ -116,6 +116,42 @@ con `SWAGGER_ENABLED=false` y un nuevo despliegue.
 
 ## Validación de esta entrega
 
+### Recuperación del fallo `Invalid default value for 'CreatedAt'`
+
+Las columnas `datetime(6)` requieren `CURRENT_TIMESTAMP(6)` también en sus
+valores predeterminados y cláusulas `ON UPDATE`. Las migraciones, sus modelos
+y la configuración actual de EF utilizan la misma precisión.
+
+MySQL conserva las instrucciones DDL completadas antes de un error. La migración
+`RemoveCategoryAndCleanCoffee` comprueba ahora cada objeto antes de modificarlo,
+de modo que pueda continuar si el intento anterior ya había eliminado CategoryId
+o creado alguna de las dos fechas. No se elimina la tabla Coffees ni se modifica
+manualmente `__EFMigrationsHistory`; EF registra la migración después de terminar.
+La eliminación de la antigua Categories sigue siendo parte de esa migración
+original: este cambio no recupera categorías ya eliminadas en el intento anterior.
+
+Se utiliza un procedimiento temporal que se elimina al finalizar. El usuario
+de migraciones necesita permisos CREATE ROUTINE y ALTER ROUTINE sobre CoffeeDb;
+el usuario creado por la imagen MySQL de este Compose recibe permisos sobre esa
+base. No hace falta eliminar el volumen ni reinicializar MySQL para reintentarlo.
+
+Para ejecutar la regresión contra MySQL 8.4 real, desde la raíz del repositorio:
+
+```bash
+sh deploy/test-migrations.sh
+```
+
+La prueba usa un proyecto Compose único, MySQL en tmpfs y bases de nombre aleatorio
+`coffee_migration_test_*`. No utiliza las contraseñas ni el volumen de Dokploy.
+Comprueba ocho estados: base vacía, migración inicial y cada interrupción posible
+de la migración que falló. Verifica las tres migraciones, las seis fechas con
+precisión 6, el funcionamiento de los defaults, la conservación de un café de
+prueba y la repetición de las migraciones ya completadas.
+
+Después de pasar esa prueba y subir el commit a GitHub, utiliza Deploy/Rebuild en
+el servicio Compose de Dokploy. El job migrate debe terminar con 0 y coffee-api
+pasar a healthy. Comprueba después `/health` y `/swagger` en el dominio de la API.
+
 Se validó la estructura del Compose con `docker compose config` usando valores
 ficticios. No se ejecutó una compilación ni un arranque integral: el SDK instalado
 localmente es .NET 10 (el proyecto requiere .NET 8) y esta sesión no tiene permiso

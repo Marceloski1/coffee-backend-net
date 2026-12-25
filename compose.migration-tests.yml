@@ -1,0 +1,24 @@
+# Isolated disposable database, never the Dokploy application volume.
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: regression-only-password
+      MYSQL_ROOT_HOST: "%"
+    tmpfs:
+      - /var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$${MYSQL_ROOT_PASSWORD}" mysql --host=127.0.0.1 --user=root --execute="SELECT 1" >/dev/null 2>&1']
+      start_period: 60s
+      interval: 5s
+      timeout: 5s
+      retries: 24
+  tests:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.migration-tests
+    environment:
+      MIGRATIONS_TEST_CONNECTION: Server=mysql;User=root;Password=regression-only-password;
+    depends_on:
+      mysql:
+        condition: service_healthy

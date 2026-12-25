@@ -1,0 +1,6 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0
+WORKDIR /src
+COPY . .
+RUN dotnet publish tests/Coffee.Migrations.Smoke/Coffee.Migrations.Smoke.csproj \
+    --configuration Release --output /app/tests /p:UseAppHost=false
+ENTRYPOINT ["dotnet", "/app/tests/Coffee.Migrations.Smoke.dll"]

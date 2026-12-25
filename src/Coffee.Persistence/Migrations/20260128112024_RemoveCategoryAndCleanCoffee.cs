@@ -11,34 +11,67 @@ namespace Coffee.Persistence.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropForeignKey(
-                name: "FK_Coffees_Categories_CategoryId",
-                table: "Coffees");
+            // MySQL commits each DDL statement independently. A previous run may
+            // have removed CategoryId before failing to add CreatedAt, without
+            // recording this migration in __EFMigrationsHistory. Guard each step
+            // so that the same migration can resume without dropping Coffees.
+            // The short-lived routine avoids connection-string user variables.
+            migrationBuilder.Sql("DROP PROCEDURE IF EXISTS `__coffee_remove_category_20260128`;", suppressTransaction: true);
+            migrationBuilder.Sql("""
+                CREATE PROCEDURE `__coffee_remove_category_20260128`()
+                BEGIN
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.TABLE_CONSTRAINTS
+                        WHERE CONSTRAINT_SCHEMA = DATABASE() AND TABLE_NAME = 'Coffees'
+                          AND CONSTRAINT_NAME = 'FK_Coffees_Categories_CategoryId'
+                          AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+                    ) THEN
+                        ALTER TABLE `Coffees` DROP FOREIGN KEY `FK_Coffees_Categories_CategoryId`;
+                    END IF;
 
-            migrationBuilder.DropTable(
-                name: "Categories");
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.TABLES
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Categories'
+                    ) THEN
+                        DROP TABLE `Categories`;
+                    END IF;
 
-            migrationBuilder.DropIndex(
-                name: "IX_Coffees_CategoryId",
-                table: "Coffees");
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.STATISTICS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Coffees'
+                          AND INDEX_NAME = 'IX_Coffees_CategoryId'
+                    ) THEN
+                        ALTER TABLE `Coffees` DROP INDEX `IX_Coffees_CategoryId`;
+                    END IF;
 
-            migrationBuilder.DropColumn(
-                name: "CategoryId",
-                table: "Coffees");
+                    IF EXISTS (
+                        SELECT 1 FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Coffees'
+                          AND COLUMN_NAME = 'CategoryId'
+                    ) THEN
+                        ALTER TABLE `Coffees` DROP COLUMN `CategoryId`;
+                    END IF;
 
-            migrationBuilder.AddColumn<DateTime>(
-                name: "CreatedAt",
-                table: "Coffees",
-                type: "datetime(6)",
-                nullable: false,
-                defaultValueSql: "CURRENT_TIMESTAMP");
+                    IF NOT EXISTS (
+                        SELECT 1 FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Coffees'
+                          AND COLUMN_NAME = 'CreatedAt'
+                    ) THEN
+                        ALTER TABLE `Coffees` ADD `CreatedAt` datetime(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6);
+                    END IF;
 
-            migrationBuilder.AddColumn<DateTime>(
-                name: "UpdatedAt",
-                table: "Coffees",
-                type: "datetime(6)",
-                nullable: false,
-                defaultValueSql: "CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP");
+                    IF NOT EXISTS (
+                        SELECT 1 FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'Coffees'
+                          AND COLUMN_NAME = 'UpdatedAt'
+                    ) THEN
+                        ALTER TABLE `Coffees` ADD `UpdatedAt` datetime(6) NOT NULL
+                            DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6);
+                    END IF;
+                END
+                """, suppressTransaction: true);
+            migrationBuilder.Sql("CALL `__coffee_remove_category_20260128`();", suppressTransaction: true);
+            migrationBuilder.Sql("DROP PROCEDURE `__coffee_remove_category_20260128`;", suppressTransaction: true);
         }
 
         /// <inheritdoc />
