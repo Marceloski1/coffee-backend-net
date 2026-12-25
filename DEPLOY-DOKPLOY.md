@@ -135,7 +135,32 @@ de migraciones necesita permisos CREATE ROUTINE y ALTER ROUTINE sobre CoffeeDb;
 el usuario creado por la imagen MySQL de este Compose recibe permisos sobre esa
 base. No hace falta eliminar el volumen ni reinicializar MySQL para reintentarlo.
 
-Para ejecutar la regresión contra MySQL 8.4 real, desde la raíz del repositorio:
+#### Pruebas en EC2 cuando la conexión local tiene pocos datos
+
+No es necesario descargar imágenes Docker ni paquetes NuGet en tu computadora:
+
+1. Desactiva temporalmente Autodeploy del servicio Compose de la API si está activo,
+   para que la subida del código no modifique la base antes de terminar las pruebas.
+2. Sube únicamente los commits de código a GitHub. El script
+   `/home/marcelo/subir-coffee-github.py` no ejecuta Docker ni descarga imágenes.
+3. En Dokploy crea OTRO servicio Docker Compose temporal, llamado por ejemplo
+   `coffee-migration-check`, conectado al mismo repositorio y rama main.
+4. Selecciona como archivo Compose `./compose.migration-tests.yml`. Usa modo
+   Compose, no Stack. Este servicio no requiere dominio ni variables privadas.
+5. Pulsa Deploy. EC2 construye la imagen de pruebas y ejecuta los ocho escenarios
+   en su MySQL desechable. Puede reutilizar las imágenes .NET/MySQL que ya tenga
+   en caché. Las descargas necesarias se realizan en EC2, no en tu computadora.
+6. En Containers abre los logs del contenedor `tests`: debe terminar con código 0
+   y mostrar `PASS: all eight migration scenarios.`. Un contenedor de pruebas
+   terminado con 0 es normal; el estado Deploy por sí solo no demuestra que pasaron.
+7. Detén o elimina únicamente `coffee-migration-check` para liberar sus recursos.
+   No elimines ni reinicialices el servicio original de Coffee.
+8. Solo entonces pulsa Deploy/Rebuild en la API original y comprueba migrate=0,
+   coffee-api=healthy, `/health` y `/swagger`. Puedes reactivar Autodeploy después.
+
+#### Alternativa: pruebas locales con Docker
+
+Si dispones de conexión suficiente, ejecuta desde la raíz del repositorio:
 
 ```bash
 sh deploy/test-migrations.sh
